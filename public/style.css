@@ -399,7 +399,7 @@ body {
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 120px 24px 60px;
+  padding: 120px 24px 40px;
 }
 
 .hero-content {
@@ -520,10 +520,8 @@ body {
 }
 
 .hero-scroll {
-  position: absolute;
-  bottom: 32px;
-  left: 50%;
-  transform: translateX(-50%);
+  position: relative;
+  margin-top: 48px;
   display: flex;
   flex-direction: column;
   align-items: center;
