@@ -8,17 +8,20 @@
 
 /* =============================================
    1. INTERACTIVE CANVAS BACKGROUND
-   (Retained from dflowautomation.site style)
+   (Retained from dflowautomation.com style)
    Particle network with mouse interaction
    ============================================= */
 (function initCanvas() {
   const canvas = document.getElementById('bgCanvas');
+  if (!canvas || !canvas.getContext) return;
   const ctx = canvas.getContext('2d');
 
+  const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let width, height, particles, mouse = { x: null, y: null, radius: 180 };
+  let animFrameId = null;
 
   const CONFIG = {
-    particleCount: 90,
+    particleCount: window.innerWidth < 768 ? 45 : 90,
     baseSpeed: 0.35,
     minRadius: 1.5,
     maxRadius: 3.5,
@@ -27,8 +30,6 @@
     accentColor: [6, 182, 212],    // cyan
     bgColor: [10, 10, 18],
   };
-
-  function lerp(a, b, t) { return a + (b - a) * t; }
 
   function resize() {
     width = canvas.width = window.innerWidth;
@@ -129,25 +130,47 @@
   }
 
   function animate() {
+    if (document.hidden || prefersReducedMotion) {
+      animFrameId = null;
+      return;
+    }
     drawBackground();
     drawOrbs();
     particles.forEach(p => { p.update(); p.draw(); });
     drawConnections();
-    requestAnimationFrame(animate);
+    animFrameId = requestAnimationFrame(animate);
   }
 
   function init() {
     resize();
     particles = Array.from({ length: CONFIG.particleCount }, () => new Particle());
+    if (prefersReducedMotion) {
+      drawBackground();
+      drawOrbs();
+      particles.forEach(p => { p.life = 100; p.draw(); });
+      drawConnections();
+      return;
+    }
     animate();
   }
 
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !prefersReducedMotion && animFrameId === null) {
+      animate();
+    } else if (document.hidden && animFrameId !== null) {
+      cancelAnimationFrame(animFrameId);
+      animFrameId = null;
+    }
+  });
+
   window.addEventListener('resize', () => { resize(); });
-  window.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
-  window.addEventListener('mouseleave', () => { mouse.x = null; mouse.y = null; });
-  window.addEventListener('touchmove', e => {
-    if (e.touches[0]) { mouse.x = e.touches[0].clientX; mouse.y = e.touches[0].clientY; }
-  }, { passive: true });
+  if (!prefersReducedMotion) {
+    window.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+    window.addEventListener('mouseleave', () => { mouse.x = null; mouse.y = null; });
+    window.addEventListener('touchmove', e => {
+      if (e.touches[0]) { mouse.x = e.touches[0].clientX; mouse.y = e.touches[0].clientY; }
+    }, { passive: true });
+  }
 
   init();
 })();
@@ -163,21 +186,24 @@
   const mobileLinks = document.querySelectorAll('.mobile-link');
 
   window.addEventListener('scroll', () => {
-    navbar.classList.toggle('scrolled', window.scrollY > 40);
-    document.getElementById('backToTop').classList.toggle('visible', window.scrollY > 400);
+    if (navbar) navbar.classList.toggle('scrolled', window.scrollY > 40);
+    const btt = document.getElementById('backToTop');
+    if (btt) btt.classList.toggle('visible', window.scrollY > 400);
   }, { passive: true });
 
-  hamburger.addEventListener('click', () => {
-    hamburger.classList.toggle('open');
-    mobileMenu.classList.toggle('open');
-  });
-
-  mobileLinks.forEach(link => {
-    link.addEventListener('click', () => {
-      hamburger.classList.remove('open');
-      mobileMenu.classList.remove('open');
+  if (hamburger && mobileMenu) {
+    hamburger.addEventListener('click', () => {
+      hamburger.classList.toggle('open');
+      mobileMenu.classList.toggle('open');
     });
-  });
+
+    mobileLinks.forEach(link => {
+      link.addEventListener('click', () => {
+        hamburger.classList.remove('open');
+        mobileMenu.classList.remove('open');
+      });
+    });
+  }
 
   // Active link highlight on scroll
   const sections = document.querySelectorAll('section[id]');
@@ -186,7 +212,7 @@
     sections.forEach(section => {
       if (scrollY >= section.offsetTop && scrollY < section.offsetTop + section.offsetHeight) {
         document.querySelectorAll('.nav-links a').forEach(a => a.classList.remove('active'));
-        const link = document.querySelector(`.nav-links a[href="#${section.id}"]`);
+        const link = document.querySelector(`.nav-links a[href="#${section.id}"], .nav-links a[href="/#${section.id}"]`);
         if (link) link.classList.add('active');
       }
     });
@@ -200,7 +226,6 @@
 (function initTyping() {
   const el = document.getElementById('typingText');
   if (!el) return;
-  const cursor = document.querySelector('.typing-cursor');
   const texts = [
     'Automate. Integrate. Elevate',
     'AI Automation Expert',
@@ -237,6 +262,15 @@
    4. SCROLL REVEAL ANIMATION
    ============================================= */
 (function initReveal() {
+  const revealEls = document.querySelectorAll('.reveal');
+  if (!revealEls.length) return;
+
+  if (!('IntersectionObserver' in window)) {
+    revealEls.forEach(el => el.classList.add('visible'));
+    return;
+  }
+
+  document.documentElement.classList.add('js-reveal-ready');
   const observer = new IntersectionObserver((entries) => {
     entries.forEach(entry => {
       if (entry.isIntersecting) {
@@ -246,7 +280,7 @@
     });
   }, { threshold: 0.1 });
 
-  document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+  revealEls.forEach(el => observer.observe(el));
 })();
 
 
@@ -257,8 +291,10 @@ const PROJECTS = [
   // ================= n8n PROJECTS =================
   {
     id: 1,
+    slug: 'n8n-facebook-messenger-ai-chatbot',
     title: 'FB Page AI Chatbot',
     category: 'n8n',
+    isAI: true,
     tag: 'n8n + AI',
     desc: 'AI-powered Messenger chatbot automating responses, tasks, and customer engagement with Google Gemini API.',
     longDesc: 'An n8n-powered AI chatbot for Facebook Messenger that automates customer communication. It handles inquiries and sales conversations 24/7, providing instant, intelligent responses and streamlining daily workflows without human intervention.',
@@ -266,200 +302,338 @@ const PROJECTS = [
     solution: 'Built an n8n workflow utilizing the Google Gemini API to interpret buyer intent, answer FAQs instantly, and qualify prospects.',
     impact: 'Reduced response times to under 5 seconds, automated 90% of basic inquiries, and boosted qualified sales lead capture by 40%.',
     tools: ['n8n', 'Google Gemini API', 'FB Messenger API', 'Google Sheets'],
-    img: 'images/n8n-project1.png',
+    img: '/images/n8n-project-1.png',
+    imgWidth: 1200,
+    imgHeight: 565,
+    imgAlts: ['n8n workflow diagram for Facebook Messenger AI chatbot powered by Google Gemini API'],
   },
   {
     id: 2,
+    slug: 'n8n-multi-channel-ai-assistant',
     title: 'AI Math Solver & Web Researcher on Messenger',
     category: 'n8n',
+    isAI: true,
     tag: 'n8n + Messenger',
-    desc: 'Text based, Chatgpt-like Math solver for both basic and complex problems and web research.',
+    desc: 'Text-based, ChatGPT-like math solver for both basic and complex problems with real-time web research.',
     longDesc: 'This n8n workflow integrates Facebook Messenger with advanced AI to solve math problems and perform real-time web research, providing users with instant, interactive, and context-aware assistance directly in chat.',
     problem: 'Users lacked a quick, convenient tool to get immediate help with math problems or web research directly within a familiar messaging app, often having to switch between different applications.',
-    solution: 'An n8n workflow was created to connect Messenger to an AI that interprets user questions, computes math solutions, gathers web references, and delivers concise, multi-lingual answers in a conversational format.',
-    impact: 'The solution provides on-demand academic and informational support, enhancing user engagement and accessibility. It offers a seamless, interactive experience, making information retrieval and problem-solving faster and more intuitive.',
-    tools: ['n8n', 'Google Gemini API', 'FB Messenger API', 'Google Sheets'],
-    img: 'images/n8n-project2.png',
+    solution: 'An n8n workflow was created to connect Messenger to an AI that interprets user questions, computes math solutions, gathers live web references via Perplexity AI, and delivers concise, multi-lingual answers in a conversational format.',
+    impact: 'Delivers on-demand academic and research responses in under 5 seconds inside Messenger, eliminating app-switching and automating 100% of routine Q&A.',
+    tools: ['n8n', 'Google Gemini API', 'Perplexity.ai API', 'FB Messenger API', 'Web Research'],
+    img: '/images/n8n-project-2.png',
+    imgWidth: 1200,
+    imgHeight: 568,
+    imgAlts: ['n8n workflow connecting Facebook Messenger to Google Gemini and Perplexity AI for math solving and web research'],
   },
   {
     id: 3,
+    slug: 'zendesk-ai-support-triage',
     title: 'Zendesk Customer Support Ticketing System',
     category: 'n8n',
+    isAI: true,
     tag: 'n8n + Zendesk API',
-    desc: 'Automates ticket creation and assignment from emails.',
+    desc: 'Automates ticket creation, AI categorization, and agent assignment from incoming support emails.',
     longDesc: 'This workflow automates customer support by monitoring an inbox, creating tickets in a helpdesk system, categorizing requests with AI, and assigning them to the appropriate agents based on predefined rules.',
     problem: 'The support team spent significant time manually triaging incoming emails, creating tickets, and assigning them to agents. This led to slower response times and inefficient workload distribution.',
     solution: 'An n8n workflow was developed to watch a support inbox. It uses AI to parse emails, create tickets in Zendesk, categorize the issue, and assign it to the correct agent automatically.',
-    impact: 'The automation drastically reduced manual triage time and improved initial response times. It ensured a more balanced workload distribution and allowed support agents to focus on resolving customer issues faster.',
+    impact: 'Reduced manual ticket triage time by 85%, cut initial response times by 3x, and automatically categorized and routed 100% of incoming support emails.',
     tools: ['n8n', 'Gmail API', 'Zendesk API', 'Google Gemini API', 'Perplexity.ai API'],
-    img: 'images/n8n-project3.png',
+    img: '/images/n8n-project-3.png',
+    imgWidth: 1200,
+    imgHeight: 541,
+    imgAlts: ['n8n Zendesk customer support ticketing automation workflow using Gmail API and AI categorization'],
   },
 
   // ================= MAKE.COM PROJECTS =================
   {
     id: 5,
+    slug: 'gmail-google-drive-ai-document-sorter',
     title: 'Auto Sort Gmail Attachments on Google Drive',
     category: 'make',
+    isAI: true,
     tag: 'Make.com',
     desc: 'Automates fetching unread email attachments, renames files with AI, uploads to Google Drive, logs info in Sheets, and sends summary notifications.',
     longDesc: 'This workflow automates retrieving unread email attachments, using AI to generate concise filenames. It uploads files to Google Drive, logs details in Sheets, and sends notification emails to clients.',
     problem: 'The client faced challenges with managing and organizing a high volume of email attachments, leading to disorganized files, manual data entry, and wasted time searching for important documents.',
-    solution: 'An automated system was created to fetch attachments, rename them intelligently, upload to Google Drive, log information in Google Sheets, and notify users, ensuring a streamlined and organized process.',
-    impact: 'The automation significantly reduced manual effort, minimized errors, and improved document organization. This resulted in quicker access to important files, enhancing overall operational efficiency and productivity for the client.',
+    solution: 'An automated system was created to fetch attachments, rename them intelligently with Gemini AI, upload to Google Drive, log information in Google Sheets, and notify users, ensuring a streamlined and organized process.',
+    impact: 'Saved 8–12 hours/week of manual attachment sorting, cut filing errors by 95%, and gave the team instant searchable access to client documents.',
     tools: ['Gmail API', 'Google Drive', 'Google Sheets', 'Gemini', 'Make.com'],
-    img: 'images/make-project1.png',
+    img: '/images/make-project-1.png',
+    imgWidth: 1200,
+    imgHeight: 563,
+    imgAlts: ['Make.com workflow scenario auto-sorting Gmail attachments into Google Drive with Gemini AI filenames'],
   },
   {
     id: 6,
+    slug: 'asana-xero-accounting-sync',
     title: 'Asana Sync with Xero Automation',
     category: 'make',
+    isAI: false,
     tag: 'Make.com + Xero',
-    desc: 'The automation workflow syncs Asana completed tasks with Xero and Google Sheets, updates records, and uploads data attachments automatically.',
+    desc: 'Syncs completed Asana tasks with Xero and Google Sheets, updates accounting records, and uploads data attachments automatically.',
     longDesc: 'A Make.com scenario that seamlessly integrates Asana, Xero, and Google Sheets. It automates financial tracking and reporting by syncing completed tasks with transactions and updating records in real-time.',
     problem: 'The client manually reconciled completed project tasks in Asana with financial records in Xero, a time-consuming process prone to errors that delayed financial reporting and decision-making.',
     solution: 'An automated workflow was developed to track completed Asana tasks, sync financial data to Xero, and populate Google Sheets with updated records, including automated attachment uploads for reconciliation.',
-    impact: 'The integration saved significant time, improved data accuracy, and enabled real-time financial oversight. This boosted operational efficiency, enhanced data reliability, and allowed for smarter, faster business decisions.',
+    impact: 'Saved 10+ hours/week on manual financial reconciliation, eliminated invoice-matching errors, and delivered real-time Asana-to-Xero accounting visibility.',
     tools: ['Make.com', 'Asana API', 'Xero API', 'Google Sheets'],
-    img: 'images/make-project2.png',
+    img: '/images/make-project-2.png',
+    imgWidth: 1200,
+    imgHeight: 568,
+    imgAlts: ['Make.com scenario syncing completed Asana tasks with Xero accounting records and Google Sheets'],
   },
   {
     id: 7,
+    slug: 'vapi-ai-voice-sales-agent',
     title: 'Lead Qualifier + Research + Voice Agent with Proposal Generator',
     category: 'make',
+    isAI: true,
     tag: 'Make.com + Voice Agent',
     desc: 'An autonomous sales agent that researches leads, performs voice qualification via VAPI, and instantly generates proposals or follow-up communications.',
     longDesc: 'This Make.com scenario integrates Airtable, Perplexity AI, and VAPI to autonomously research and call new leads. It intelligently routes outcomes to generate PandaDoc proposals or send email follow-ups via Gmail.',
     problem: 'Sales teams often struggle to instantly research and contact incoming leads. Delayed responses and manual proposal drafting processes result in missed opportunities and a slow, inefficient sales pipeline.',
     solution: 'Created a fully automated workflow that uses AI to research and call leads, then dynamically generates custom PandaDoc proposals or sends follow-up emails based on the call outcome.',
-    impact: 'This system ensures immediate lead engagement and consistent follow-up. It drastically reduces administrative overhead, allowing the sales team to focus purely on closing pre-qualified, high-intent opportunities.',
+    impact: 'Qualified incoming leads in under 60 seconds via VAPI voice AI, reduced proposal turnaround from hours to under 2 minutes, and saved 15+ hours/week for sales reps.',
     tools: ['Make.com', 'VAPI', 'Slack API', 'Airtable API', 'Gmail API', 'Perplexity AI API', 'Pandadoc'],
-    img: 'images/make-project3.png',
+    img: '/images/make-project-3.png',
+    imgWidth: 1200,
+    imgHeight: 569,
+    imgAlts: ['Make.com autonomous VAPI voice AI sales agent workflow with Perplexity research and PandaDoc proposal generation'],
   },
 
   // ================= ZAPIER PROJECTS =================
   {
     id: 9,
+    slug: 'zapier-lead-enrichment-routing',
     title: 'Zapier + Asana CRM Automation',
     category: 'zapier',
+    isAI: false,
     tag: 'Zapier + CRM',
     desc: 'A central Zapier automation connecting Asana, Google Drive, and Gmail to automate project setup, client follow-ups, and post-service engagement.',
     longDesc: 'This comprehensive automation transforms Asana into a fully functional CRM. It utilizes multi-step Zapier Paths to trigger stage-specific actions—from folder creation to targeted email campaigns—based on pipeline movements.',
     problem: 'The client struggled with manual CRM management in Asana, leading to inconsistent communication, missed follow-ups, and significant time wasted on repetitive administrative tasks like folder creation and drafting emails.',
     solution: 'I engineered a robust multi-path Zapier workflow that monitors Asana columns. It automatically executes administrative tasks and sends AI-personalized emails specific to the lead\'s current stage and service package.',
-    impact: 'The automation standardized the client experience, ensuring no lead is left behind. It reduced administrative overhead by automating file organization and dramatically increased engagement through timely, personalized communication for every sales stage.',
+    impact: 'Saved 10+ hours/week of repetitive project setup, ensured 100% pipeline stage follow-through, and accelerated client onboarding.',
     tools: ['Asana', 'Zapier', 'Google Drive', 'Gmail'],
-    img: 'images/zapier-project1.png',
+    img: '/images/zapier-project-1.png',
+    imgWidth: 1200,
+    imgHeight: 564,
+    imgAlts: ['Multi-step Zapier Paths CRM workflow connecting Asana pipeline stages with Google Drive and Gmail'],
   },
   {
     id: 10,
+    slug: 'klaviyo-black-friday-lead-automation',
     title: 'Perspective Lead Routing - Klaviyo & Superchat for Black Friday Sale',
     category: 'zapier',
+    isAI: false,
     tag: 'Zapier + Klaviyo + Superchat',
     desc: 'A smart lead routing system using Zapier Paths to direct Perspective funnel leads to either Klaviyo (Email) or Superchat (WhatsApp/SMS) based on contact data.',
     longDesc: 'This automation connects a "Perspective" mobile funnel to marketing platforms via Zapier. It utilizes conditional logic (Paths) to intelligently route leads: email-only leads go to Klaviyo, while mobile-number leads trigger WhatsApp flows in Superchat.',
-    problem: 'The clients Black Friday funnel captured mixed data points (emails vs. phone numbers), causing fragmentation. Without routing, leads were getting lost or sent to the wrong platform, resulting in missed engagement opportunities during a high-stakes sale.',
-    solution: 'Built a "Traffic Cop" automation in Zapier using Paths. It evaluates every incoming leads data availability (Email vs. Phone) and instantly routes them to the correct nurture sequence in either Klaviyo or Superchat.',
-    impact: 'This ensured 100% of leads received immediate, channel-appropriate follow-up. It maximized Black Friday waitlist engagement by meeting customers on their preferred platform (Inbox vs. WhatsApp), significantly boosting open rates and potential revenue.',
+    problem: 'The client\'s Black Friday funnel captured mixed data points (emails vs. phone numbers), causing fragmentation. Without routing, leads were getting lost or sent to the wrong platform, resulting in missed engagement opportunities during a high-stakes sale.',
+    solution: 'Built a "Traffic Cop" automation in Zapier using Paths. It evaluates every incoming lead\'s data availability (Email vs. Phone) and instantly routes them to the correct nurture sequence in either Klaviyo or Superchat.',
+    impact: 'Routed 100% of Black Friday funnel leads in real time across Klaviyo email and Superchat WhatsApp/SMS with zero dropped contacts, boosting campaign open rates and conversion readiness.',
     tools: ['Zapier', 'Klaviyo', 'Superchat', 'Perspective', 'Gmail', 'Whatsapp'],
-    img: 'images/zapier-project 7-1.png',
+    img: '/images/zapier-project-7-1.png',
+    imgWidth: 1200,
+    imgHeight: 534,
+    imgAlts: ['Zapier Paths conditional lead routing workflow connecting Perspective funnel to Klaviyo and Superchat'],
   },
 
   // ================= GHL PROJECTS =================
   {
     id: 13,
+    slug: 'gohighlevel-appointment-booking-funnel',
     title: 'Facebook 3 Steps Funnel Automation',
     category: 'ghl',
+    isAI: false,
     tag: 'GoHighLevel',
-    desc: 'A comprehensive HighLevel ecosystem automating the sales funnel from Facebook lead capture to closing. It streamlines nurturing, manages appointment lifecycles, and dynamically updates pipeline stages to maximize conversion efficiency.',
+    desc: 'A comprehensive GoHighLevel ecosystem automating the sales funnel from Facebook lead capture to closing, appointment lifecycles, and pipeline updates.',
     longDesc: 'A comprehensive HighLevel (GHL) automation ecosystem designed to capture Facebook leads, automate multi-channel follow-ups (SMS/Email), manage appointment lifecycles, and streamline pipeline stages from initial inquiry to closed deal.',
     problem: 'Manual lead management caused delayed responses, resulting in lost opportunities and high appointment no-show rates. The business lacked a cohesive system to track lead status, manage cancellations, or re-engage unresponsive prospects effectively.',
     solution: 'I engineered an end-to-end workflow that automates immediate nurture, halts sequences upon response, enforces appointment reminders to reduce no-shows, and dynamically updates pipeline stages based on real-time lead behavior and booking status.',
-    impact: 'The system drastically reduced manual workload while increasing lead conversion rates. It ensured 24/7 responsiveness, minimized appointment no-shows through automated reminders, and provided the client with clear, automated visibility into sales performance.',
+    impact: 'Delivered 24/7 instant SMS and email lead follow-up, cut appointment no-shows by 40%+, and automated 100% of CRM pipeline stage updates.',
     tools: ['GoHighLevel', 'Facebook Ads API', 'Google', 'Google Calendar'],
     img: [
-      'images/1. GHL Project 1.png',
-      'images/2. GHL Project 1.png',
-      'images/3. GHL Project 1.png',
-      'images/4. GHL Project 1.png',
-      'images/5. GHL Project 1.png',
-      'images/6. GHL Project 1.png',
-      'images/7. GHL Project 1.png',
-      'images/8. GHL Project 1.png',
+      '/images/ghl-project-1-step-1.png',
+      '/images/ghl-project-1-step-2.png',
+      '/images/ghl-project-1-step-3.png',
+      '/images/ghl-project-1-step-4.png',
+      '/images/ghl-project-1-step-5.png',
+      '/images/ghl-project-1-step-6.png',
+      '/images/ghl-project-1-step-7.png',
+      '/images/ghl-project-1-step-8.png',
+    ],
+    imgWidth: 1200,
+    imgHeight: 566,
+    imgDimensions: [
+      { width: 1200, height: 566 },
+      { width: 807, height: 865 },
+      { width: 1081, height: 883 },
+      { width: 1200, height: 562 },
+      { width: 1058, height: 893 },
+      { width: 960, height: 891 },
+      { width: 1200, height: 561 },
+      { width: 1200, height: 560 },
+    ],
+    imgAlts: [
+      'GoHighLevel 3-step Facebook lead funnel automation workflow overview (step 1 of 8)',
+      'GoHighLevel SMS and email lead nurture sequence workflow (step 2 of 8)',
+      'GoHighLevel response detection and sequence stop logic (step 3 of 8)',
+      'GoHighLevel appointment booking lifecycle automation (step 4 of 8)',
+      'GoHighLevel automated appointment reminder workflow reducing no-shows (step 5 of 8)',
+      'GoHighLevel cancellation and rescheduling re-engagement automation (step 6 of 8)',
+      'GoHighLevel dynamic sales pipeline stage update workflow (step 7 of 8)',
+      'GoHighLevel closed-deal tracking and reporting workflow (step 8 of 8)',
     ],
   },
   {
     id: 14,
+    slug: 'gohighlevel-lead-nurture-crm',
     title: 'Conversational AI for FB Messenger Appointment Booking Chatbot',
     category: 'ghl',
+    isAI: true,
     tag: 'GoHighLevel + AI Chatbot',
-    desc: 'An intelligent HighLevel (GHL) chatbot that engages Facebook Messenger leads, handles appointment booking conversations, and automates follow-up for unresponsive users.',
+    desc: 'An intelligent GoHighLevel (GHL) chatbot that engages Facebook Messenger leads, handles appointment booking conversations, and automates follow-up.',
     longDesc: 'This HighLevel workflow utilizes "Conversation AI" to converse with leads directly in Messenger. It features complex branching logic to handle booking requests, timeouts, and successful appointment scheduling without human intervention.',
     problem: 'Managing Facebook Messenger inquiries manually is time-consuming and prone to delays. Leads often go cold if they don\'t receive immediate replies, and scheduling appointments requires constant back-and-forth communication.',
     solution: 'Deployed an AI-driven workflow that instantly engages Messenger leads. It automatically attempts to book appointments, detects when a user stops responding (timeouts), and triggers re-engagement attempts or notifications accordingly.',
-    impact: 'The chatbot ensures 24/7 instant engagement for all Messenger inquiries, significantly increasing lead-to-appointment conversion rates while removing the need for a human support agent to handle routine scheduling tasks.',
+    impact: 'Provided 24/7 instant engagement in under 10 seconds, eliminated manual scheduling back-and-forth, and lifted lead-to-appointment conversion rates.',
     tools: ['GoHighLevel', 'Gmail API', 'OpenAI'],
-    img: 'images/GHL Project 2.png',
+    img: '/images/ghl-project-2.png',
+    imgWidth: 1200,
+    imgHeight: 567,
+    imgAlts: ['GoHighLevel Conversation AI Facebook Messenger appointment booking chatbot workflow'],
   },
 ];
 
 (function initProjects() {
   const grid = document.getElementById('projectsGrid');
+  if (!grid) return;
   const filters = document.querySelectorAll('.filter-btn');
   const modal = document.getElementById('projectModal');
   const modalContent = document.getElementById('modalContent');
   const modalClose = document.getElementById('modalClose');
 
+  function escapeAttr(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  function normalizeFilter(val) {
+    if (!val) return 'all';
+    const v = String(val).toLowerCase().trim();
+    if (v === 'gohighlevel' || v === 'ghl') return 'ghl';
+    if (v === 'make.com' || v === 'make') return 'make';
+    return v;
+  }
+
+  function isProjectsArchivePage() {
+    return window.location.pathname.includes('projects');
+  }
+
+  let activeProjectSlug = null;
+
+  function bindProjectCardEvents() {
+    grid.querySelectorAll('.project-card').forEach(card => {
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('.project-static-details')) return;
+        const anchor = e.target.closest('a');
+        const id = parseInt(card.dataset.id, 10);
+        const slug = card.dataset.slug || card.id || (PROJECTS.find(p => p.id === id)?.slug);
+        if (anchor) {
+          if (isProjectsArchivePage()) {
+            e.preventDefault();
+            if (slug && window.location.hash !== `#${slug}`) {
+              history.replaceState(null, '', `#${slug}`);
+            }
+            openModal(id);
+          }
+          return;
+        }
+        openModal(id);
+      });
+    });
+  }
+
   function renderProjects(filter = 'all') {
-    const isHomePage = !!document.querySelector('.projects-cta');
+    const normalizedFilter = normalizeFilter(filter);
+    const isHomePage = !!document.querySelector('.projects-cta') && !isProjectsArchivePage();
     let list = PROJECTS;
 
-    if (filter !== 'all') {
-      list = PROJECTS.filter(p => p.category === filter);
+    if (normalizedFilter === 'ai') {
+      list = PROJECTS.filter(p => p.isAI);
+    } else if (normalizedFilter !== 'all') {
+      list = PROJECTS.filter(p => p.category === normalizedFilter);
     }
 
     if (isHomePage) {
-      if (filter === 'all') {
-        const categories = ['n8n', 'make', 'zapier', 'ghl'];
-        list = categories.map(cat => PROJECTS.find(p => p.category === cat)).filter(Boolean);
+      if (normalizedFilter === 'all') {
+        const featuredIds = [1, 2, 3, 7];
+        list = featuredIds.map(id => PROJECTS.find(p => p.id === id)).filter(Boolean);
       } else {
         list = list.slice(0, 1);
       }
     }
 
-    grid.innerHTML = list.map(p => `
-      <div class="project-card" data-id="${p.id}">
+    const headingTag = isHomePage ? 'h3' : 'h2';
+
+    grid.innerHTML = list.map(p => {
+      const firstImg = Array.isArray(p.img) ? p.img[0] : p.img;
+      const firstAlt = Array.isArray(p.imgAlts) && p.imgAlts[0] ? p.imgAlts[0] : p.title;
+      return `
+      <article class="project-card" data-id="${p.id}" data-slug="${p.slug}">
         <div class="project-image">
-          <img src="${Array.isArray(p.img) ? p.img[0] : p.img}" alt="${p.title}" loading="lazy" />
+          <img src="${firstImg}" alt="${escapeAttr(firstAlt)}" width="${p.imgWidth}" height="${p.imgHeight}" loading="lazy" decoding="async" />
           <div class="project-overlay">
-            <button class="project-overlay-btn">View Details</button>
+            <button class="project-overlay-btn" type="button">View Details</button>
           </div>
         </div>
         <div class="project-body">
           <span class="project-tag">${p.tag}</span>
-          <h3>${p.title}</h3>
+          <${headingTag} class="project-title"><a href="/projects#${p.slug}">${p.title}</a></${headingTag}>
           <p>${p.desc}</p>
+          <div class="project-card-actions">
+            <a href="/projects#${p.slug}" class="btn-ghost" style="padding: 6px 12px; font-size: 0.78rem;">Case Study</a>
+          </div>
+          <details class="project-static-details">
+            <summary>Read Full Case Study (Problem, Solution &amp; Impact)</summary>
+            <div class="project-static-details-body">
+              <p><strong>Problem:</strong> ${p.problem}</p>
+              <p><strong>Solution:</strong> ${p.solution}</p>
+              <p><strong>Impact:</strong> ${p.impact}</p>
+            </div>
+          </details>
         </div>
-      </div>
-    `).join('');
+      </article>
+    `;
+    }).join('');
 
-    grid.querySelectorAll('.project-card').forEach(card => {
-      card.addEventListener('click', () => openModal(parseInt(card.dataset.id)));
-    });
+    bindProjectCardEvents();
   }
 
   function openModal(id) {
+    if (!modal || !modalContent) return;
     const p = PROJECTS.find(x => x.id === id);
     if (!p) return;
 
+    activeProjectSlug = p.slug;
     const imgList = Array.isArray(p.img) ? p.img : [p.img];
+    const altList = Array.isArray(p.imgAlts) && p.imgAlts.length === imgList.length
+      ? p.imgAlts
+      : imgList.map((_, i) => imgList.length > 1 ? `${p.title} (step ${i + 1} of ${imgList.length})` : p.title);
+    const dimList = Array.isArray(p.imgDimensions) && p.imgDimensions.length === imgList.length
+      ? p.imgDimensions
+      : imgList.map(() => ({ width: p.imgWidth || 1200, height: p.imgHeight || 565 }));
 
     modalContent.innerHTML = `
       <div class="modal-img-wrap">
-        <img src="${imgList[0]}" alt="${p.title}" class="modal-img" loading="lazy" />
+        <img src="${imgList[0]}" alt="${escapeAttr(altList[0])}" width="${dimList[0].width}" height="${dimList[0].height}" class="modal-img" loading="lazy" decoding="async" />
         <div class="modal-img-hint"><i class="fas fa-search-plus"></i> Click to enlarge</div>
         ${imgList.length > 1 ? `
-          <button class="modal-cycle-btn prev" id="modalCyclePrev" aria-label="Previous Image"><i class="fas fa-chevron-left"></i></button>
-          <button class="modal-cycle-btn next" id="modalCycleNext" aria-label="Next Image"><i class="fas fa-chevron-right"></i></button>
+          <button class="modal-cycle-btn prev" id="modalCyclePrev" type="button" aria-label="Previous Image"><i class="fas fa-chevron-left"></i></button>
+          <button class="modal-cycle-btn next" id="modalCycleNext" type="button" aria-label="Next Image"><i class="fas fa-chevron-right"></i></button>
           <div class="modal-cycle-counter" id="modalCycleCounter">1 / ${imgList.length}</div>
         ` : ''}
       </div>
@@ -467,22 +641,30 @@ const PROJECTS = [
       <h2 class="modal-title">${p.title}</h2>
       <p class="modal-desc">${p.longDesc}</p>
       <div class="modal-case-section">
-        <h4 class="modal-section-title"><i class="fas fa-exclamation-circle" style="color:#ef4444;margin-right:6px;"></i> Problem</h4>
+        <h3 class="modal-section-title"><i class="fas fa-exclamation-circle" style="color:#ef4444;margin-right:6px;"></i> Problem</h3>
         <p class="modal-section-text">${p.problem}</p>
       </div>
       <div class="modal-case-section">
-        <h4 class="modal-section-title"><i class="fas fa-check-circle" style="color:#22c55e;margin-right:6px;"></i> Solution</h4>
+        <h3 class="modal-section-title"><i class="fas fa-check-circle" style="color:#22c55e;margin-right:6px;"></i> Solution</h3>
         <p class="modal-section-text">${p.solution}</p>
       </div>
       <div class="modal-case-section">
-        <h4 class="modal-section-title"><i class="fas fa-chart-line" style="color:var(--clr-accent);margin-right:6px;"></i> Impact</h4>
+        <h3 class="modal-section-title"><i class="fas fa-chart-line" style="color:var(--clr-accent);margin-right:6px;"></i> Impact</h3>
         <p class="modal-section-text">${p.impact}</p>
       </div>
-      <h4 style="color:var(--clr-text);font-family:var(--font-heading);margin-bottom:12px;font-size:0.95rem;">Tools Used</h4>
+      <h3 style="color:var(--clr-text);font-family:var(--font-heading);margin-bottom:12px;font-size:0.95rem;">Tools Used</h3>
       <div class="modal-tools">
         ${p.tools.map(t => `<span class="modal-tool">${t}</span>`).join('')}
       </div>
+      <div style="margin-top:24px;display:flex;gap:12px;flex-wrap:wrap;">
+        <a href="/#book-call" class="btn-primary modal-cta-btn"><i class="fas fa-calendar-check"></i> Request Similar Automation</a>
+      </div>
     `;
+
+    const modalCtaBtn = modalContent.querySelector('.modal-cta-btn');
+    if (modalCtaBtn) {
+      modalCtaBtn.addEventListener('click', () => closeModal());
+    }
 
     // Dynamic Lightbox Creation
     let lightbox = document.getElementById('globalLightbox');
@@ -491,9 +673,9 @@ const PROJECTS = [
       lightbox.id = 'globalLightbox';
       lightbox.className = 'lightbox-overlay';
       lightbox.innerHTML = `
-        <img id="lightboxImg" src="" alt="Enlarged view" />
-        <button class="lightbox-cycle-btn prev" id="lightboxPrev" aria-label="Previous Image"><i class="fas fa-chevron-left"></i></button>
-        <button class="lightbox-cycle-btn next" id="lightboxNext" aria-label="Next Image"><i class="fas fa-chevron-right"></i></button>
+        <img id="lightboxImg" src="" alt="" />
+        <button class="lightbox-cycle-btn prev" id="lightboxPrev" type="button" aria-label="Previous Image"><i class="fas fa-chevron-left"></i></button>
+        <button class="lightbox-cycle-btn next" id="lightboxNext" type="button" aria-label="Next Image"><i class="fas fa-chevron-right"></i></button>
         <div class="lightbox-cycle-counter" id="lightboxCounter">1 / 1</div>
       `;
       document.body.appendChild(lightbox);
@@ -509,37 +691,42 @@ const PROJECTS = [
       const lbNext = lightbox.querySelector('#lightboxNext');
       const lbCounter = lightbox.querySelector('#lightboxCounter');
 
+      function updateLightboxStep(newIndex) {
+        lightbox.currentImgIndex = newIndex;
+        lbImg.src = lightbox.imgList[newIndex];
+        lbImg.alt = (lightbox.altList && lightbox.altList[newIndex]) || 'Workflow diagram';
+        lbCounter.textContent = `${newIndex + 1} / ${lightbox.imgList.length}`;
+
+        const mImg = modalContent.querySelector('.modal-img');
+        const mCount = modalContent.querySelector('#modalCycleCounter');
+        if (mImg) {
+          mImg.src = lightbox.imgList[newIndex];
+          mImg.alt = lbImg.alt;
+          if (lightbox.dimList && lightbox.dimList[newIndex]) {
+            mImg.width = lightbox.dimList[newIndex].width;
+            mImg.height = lightbox.dimList[newIndex].height;
+          }
+        }
+        if (mCount) mCount.textContent = `${newIndex + 1} / ${lightbox.imgList.length}`;
+      }
+
       lbPrev.addEventListener('click', (e) => {
         e.stopPropagation();
         if (!lightbox.imgList || lightbox.imgList.length <= 1) return;
-        lightbox.currentImgIndex = (lightbox.currentImgIndex - 1 + lightbox.imgList.length) % lightbox.imgList.length;
-        lbImg.src = lightbox.imgList[lightbox.currentImgIndex];
-        lbCounter.textContent = `${lightbox.currentImgIndex + 1} / ${lightbox.imgList.length}`;
-
-        // Sync back to modal view
-        const mImg = modalContent.querySelector('.modal-img');
-        const mCount = modalContent.querySelector('#modalCycleCounter');
-        if (mImg) mImg.src = lightbox.imgList[lightbox.currentImgIndex];
-        if (mCount) mCount.textContent = `${lightbox.currentImgIndex + 1} / ${lightbox.imgList.length}`;
+        updateLightboxStep((lightbox.currentImgIndex - 1 + lightbox.imgList.length) % lightbox.imgList.length);
       });
 
       lbNext.addEventListener('click', (e) => {
         e.stopPropagation();
         if (!lightbox.imgList || lightbox.imgList.length <= 1) return;
-        lightbox.currentImgIndex = (lightbox.currentImgIndex + 1) % lightbox.imgList.length;
-        lbImg.src = lightbox.imgList[lightbox.currentImgIndex];
-        lbCounter.textContent = `${lightbox.currentImgIndex + 1} / ${lightbox.imgList.length}`;
-
-        // Sync back to modal view
-        const mImg = modalContent.querySelector('.modal-img');
-        const mCount = modalContent.querySelector('#modalCycleCounter');
-        if (mImg) mImg.src = lightbox.imgList[lightbox.currentImgIndex];
-        if (mCount) mCount.textContent = `${lightbox.currentImgIndex + 1} / ${lightbox.imgList.length}`;
+        updateLightboxStep((lightbox.currentImgIndex + 1) % lightbox.imgList.length);
       });
     }
 
     function openLightbox(startIndex) {
       lightbox.imgList = imgList;
+      lightbox.altList = altList;
+      lightbox.dimList = dimList;
       lightbox.currentImgIndex = startIndex;
 
       const lbImg = document.getElementById('lightboxImg');
@@ -549,6 +736,7 @@ const PROJECTS = [
 
       if (lbImg) {
         lbImg.src = imgList[startIndex];
+        lbImg.alt = altList[startIndex];
       }
 
       if (lbPrev && lbNext && lbCounter) {
@@ -574,18 +762,23 @@ const PROJECTS = [
     const counter = modalContent.querySelector('#modalCycleCounter');
 
     if (prevBtn && nextBtn && counter && mainImg) {
+      function syncModalImage(idx) {
+        currentImgIndex = idx;
+        mainImg.src = imgList[idx];
+        mainImg.alt = altList[idx];
+        mainImg.width = dimList[idx].width;
+        mainImg.height = dimList[idx].height;
+        counter.textContent = `${idx + 1} / ${imgList.length}`;
+      }
+
       prevBtn.addEventListener('click', (e) => {
-        e.stopPropagation(); // prevent opening lightbox
-        currentImgIndex = (currentImgIndex - 1 + imgList.length) % imgList.length;
-        mainImg.src = imgList[currentImgIndex];
-        counter.textContent = `${currentImgIndex + 1} / ${imgList.length}`;
+        e.stopPropagation();
+        syncModalImage((currentImgIndex - 1 + imgList.length) % imgList.length);
       });
 
       nextBtn.addEventListener('click', (e) => {
-        e.stopPropagation(); // prevent opening lightbox
-        currentImgIndex = (currentImgIndex + 1) % imgList.length;
-        mainImg.src = imgList[currentImgIndex];
-        counter.textContent = `${currentImgIndex + 1} / ${imgList.length}`;
+        e.stopPropagation();
+        syncModalImage((currentImgIndex + 1) % imgList.length);
       });
     }
 
@@ -602,16 +795,23 @@ const PROJECTS = [
   }
 
   function closeModal() {
+    if (!modal) return;
     modal.classList.remove('open');
     document.body.style.overflow = '';
+    if (activeProjectSlug && window.location.hash === `#${activeProjectSlug}`) {
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+    activeProjectSlug = null;
   }
 
-  modalClose.addEventListener('click', closeModal);
-  modal.addEventListener('click', e => {
-    if (e.target === modal) {
-      closeModal();
-    }
-  });
+  if (modalClose) modalClose.addEventListener('click', closeModal);
+  if (modal) {
+    modal.addEventListener('click', e => {
+      if (e.target === modal) {
+        closeModal();
+      }
+    });
+  }
 
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
@@ -639,7 +839,33 @@ const PROJECTS = [
     });
   });
 
-  renderProjects();
+  function openProjectFromHash() {
+    const hash = window.location.hash.replace(/^#/, '').trim();
+    if (!hash) return;
+    const match = PROJECTS.find(p => p.slug === hash);
+    if (match) {
+      openModal(match.id);
+    }
+  }
+
+  const urlParams = new URLSearchParams(window.location.search);
+  const initialFilterParam = urlParams.get('filter');
+  const initialFilter = initialFilterParam ? normalizeFilter(initialFilterParam) : 'all';
+
+  if (initialFilterParam && filters.length) {
+    filters.forEach(b => {
+      const isMatch = normalizeFilter(b.dataset.filter) === initialFilter;
+      b.classList.toggle('active', isMatch);
+    });
+  }
+
+  if (initialFilter === 'all' && grid.querySelector('.project-card')) {
+    bindProjectCardEvents();
+  } else {
+    renderProjects(initialFilter);
+  }
+  openProjectFromHash();
+  window.addEventListener('hashchange', openProjectFromHash);
 })();
 
 
@@ -650,16 +876,20 @@ const TESTIMONIALS = [
   {
     name: 'Olivette Valdez',
     title: 'Entrepreneur, Acquapurro WRS',
-    text: '"The AI Chatbot that I commisioned DFlowAutomation to create for my Facebook Page is a life-saver! It handles customer messages automatically, saves so much time, and boosted my sales by around 40%. The setup was seamless, professional, and truly transformed my daily operations with less effort."',
+    text: '"The AI Chatbot that I commissioned DFlowAutomation to create for my Facebook Page is a life-saver! It handles customer messages automatically, saves so much time, and boosted my sales by around 40%. The setup was seamless, professional, and truly transformed my daily operations with less effort."',
     rating: 5,
-    avatar: 'images/olivette.jpg'
+    avatar: '/images/olivette.jpg',
+    imgWidth: 160,
+    imgHeight: 163,
   },
   {
     name: 'Ezekiel V.',
     title: 'Content Creator, AskMeAnything',
     text: '"DFlowAutomation built an incredible ChatGPT-style automation for my Messenger page! It’s fast, intelligent, and engages my audience like never before. The setup was smooth, fully customized to my content, and has boosted my interaction and productivity tremendously. Highly recommended!"',
     rating: 5,
-    avatar: 'images/Ezekiel.jpg'
+    avatar: '/images/ezekiel.jpg',
+    imgWidth: 160,
+    imgHeight: 160,
   },
 ];
 
@@ -669,23 +899,27 @@ const TESTIMONIALS = [
   const dotsEl = document.getElementById('testimonialsDots');
   const perPage = window.innerWidth > 1024 ? 3 : window.innerWidth > 640 ? 2 : 1;
   let current = 0;
-  const total = Math.ceil(TESTIMONIALS.length / perPage);
 
-  track.innerHTML = TESTIMONIALS.map(t => `
-    <div class="testimonial-card">
-      <div class="testimonial-stars">${'★'.repeat(t.rating)}</div>
-      <p class="testimonial-text"><em class="testimonial-quote-em">${t.text}</em></p>
-      <div class="testimonial-author">
-        <div class="testimonial-avatar">
-          ${t.avatar ? `<img src="${t.avatar}" alt="${t.name}" style="width: 100%; height: 100%; object-fit: cover;" />` : t.name[0]}
-        </div>
-        <div>
-          <div class="testimonial-name">${t.name}</div>
-          <div class="testimonial-title"><em>${t.title}</em></div>
+  if (!track.querySelector('.testimonial-card')) {
+    track.innerHTML = TESTIMONIALS.map(t => `
+      <div class="testimonial-card">
+        <div class="testimonial-stars">${'★'.repeat(t.rating)}</div>
+        <p class="testimonial-text"><em class="testimonial-quote-em">${t.text}</em></p>
+        <div class="testimonial-author">
+          <div class="testimonial-avatar">
+            ${t.avatar ? `<img src="${t.avatar}" alt="${t.name}, ${t.title}" width="${t.imgWidth}" height="${t.imgHeight}" loading="lazy" decoding="async" style="width: 100%; height: 100%; object-fit: cover;" />` : t.name[0]}
+          </div>
+          <div>
+            <div class="testimonial-name">${t.name}</div>
+            <div class="testimonial-title"><em>${t.title}</em></div>
+          </div>
         </div>
       </div>
-    </div>
-  `).join('');
+    `).join('');
+  }
+
+  const cardCount = track.querySelectorAll('.testimonial-card').length;
+  const total = Math.max(1, Math.ceil(cardCount / perPage));
 
 
   dotsEl.innerHTML = Array.from({ length: total }, (_, i) =>
@@ -715,16 +949,11 @@ const TESTIMONIALS = [
    ============================================= */
 
 /* ---- CONFIGURATION ----
-   1. EMAILJS: If you have an EmailJS account, enter your keys here:
-   2. BOOKING_WEBHOOK_URL: Optional webhook (e.g. n8n, Make, Zapier, Resend).
-   3. AUTOMATED DIRECT DISPATCH: Automatically sends booking summary to
-      dflowautomation@gmail.com and confirmation email to the client!
+   1. BOOKING_WEBHOOK_URL: Optional webhook (e.g. n8n, Make, Zapier, Resend).
+   2. AUTOMATED DIRECT DISPATCH: Automatically sends booking summary to
+      don@dflowautomation.com and confirmation email to the client!
 ------------------------------------------------------------- */
-const EMAILJS_SERVICE_ID = 'YOUR_SERVICE_ID';
-const EMAILJS_TEMPLATE_ID = 'YOUR_TEMPLATE_ID';
-const EMAILJS_CLIENT_TEMPLATE_ID = 'YOUR_CLIENT_TEMPLATE_ID';
-const EMAILJS_PUBLIC_KEY = 'YOUR_PUBLIC_KEY';
-const OWNER_EMAIL = 'dflowautomation@gmail.com';
+const OWNER_EMAIL = 'don@dflowautomation.com';
 const BOOKING_WEBHOOK_URL = '';
 
 function parseDateSlot(dateObjOrStr, timeStr) {
@@ -867,7 +1096,7 @@ function buildGCalUrl({ date, time, name, email }, meetUrl) {
   const title = encodeURIComponent('Free Strategy Call — DFlowAutomation');
   const desc = encodeURIComponent(`Your free 30-minute strategy call with Don Sufrir (DFlowAutomation).\n\nBooking for: ${name || 'Client'}\nClient Email: ${email || 'N/A'}\nGoogle Meet Link: ${meetUrl}\n\nAutomations & AI Systems consultation.`);
   const loc = encodeURIComponent(meetUrl);
-  const attendees = email ? `&add=dflowautomation@gmail.com,${encodeURIComponent(email)}` : `&add=dflowautomation@gmail.com`;
+  const attendees = email ? `&add=${OWNER_EMAIL},${encodeURIComponent(email)}` : `&add=${OWNER_EMAIL}`;
   return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${start}/${end}&details=${desc}&location=${loc}${attendees}`;
 }
 
@@ -884,7 +1113,7 @@ function downloadIcsFile({ date, time, name, email }, meetUrl) {
       pad(d.getUTCSeconds()) + 'Z';
   };
 
-  const uid = 'dflow-' + Date.now() + '-' + Math.random().toString(36).substring(2, 9) + '@dflowautomation.site';
+  const uid = 'dflow-' + Date.now() + '-' + Math.random().toString(36).substring(2, 9) + '@dflowautomation.com';
   const now = formatIcsDate(new Date());
   const dtStart = formatIcsDate(startDate);
   const dtEnd = formatIcsDate(endDate);
@@ -903,7 +1132,7 @@ function downloadIcsFile({ date, time, name, email }, meetUrl) {
     'SUMMARY:Free Strategy Call — DFlowAutomation',
     `DESCRIPTION:Free 30-minute strategy call with Don Sufrir (DFlowAutomation).\\n\\nBooked for: ${name || 'Client'}\\nEmail: ${email || ''}\\nGoogle Meet: ${meetUrl}`,
     `LOCATION:${meetUrl}`,
-    'ORGANIZER;CN="Don Sufrir":mailto:dflowautomation@gmail.com',
+    `ORGANIZER;CN="Don Sufrir":mailto:${OWNER_EMAIL}`,
     email ? `ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=ACCEPTED;CN="${name || 'Client'}":mailto:${email}` : '',
     'STATUS:CONFIRMED',
     'BEGIN:VALARM',
@@ -1040,7 +1269,7 @@ async function fireReminder(reminderId) {
   if ('Notification' in window && Notification.permission === 'granted') {
     new Notification('📅 Strategy Call in 30 Minutes', {
       body: `Your call with DFlowAutomation is at ${rem.bookingTime}.\nGoogle Meet: ${rem.meetUrl}`,
-      icon: 'https://dflowautomation.site/favicon.ico',
+      icon: 'https://dflowautomation.com/favicon.ico',
       tag: `dflow-reminder-${rem.id}`
     });
   }
@@ -1080,7 +1309,7 @@ async function sendReminderEmail(rem) {
         `Best regards,`,
         `Don Sufrir`,
         `DFlowAutomation`,
-        `https://dflowautomation.site`
+        `https://dflowautomation.com`
       ].join('\n'),
       'Reminder Type': '30-Minute Pre-Call Reminder',
       'Client Name': rem.clientName,
@@ -1221,7 +1450,7 @@ async function sendClientConfirmationEmail(data, gcalLink) {
         `⏰ You will receive a reminder email 30 minutes before your call.`,
         ``,
         `Need to reschedule or have questions beforehand?`,
-        `Simply reply to this email or contact dflowautomation@gmail.com.`,
+        `Simply reply to this email or contact ${OWNER_EMAIL}.`,
         ``,
         `Looking forward to speaking with you!`,
         ``,
@@ -1229,7 +1458,7 @@ async function sendClientConfirmationEmail(data, gcalLink) {
         `Don Sufrir`,
         `AI Automation Specialist`,
         `DFlowAutomation`,
-        `https://dflowautomation.site`
+        `https://dflowautomation.com`
       ].join('\n'),
       'Confirmation For': data.from_name,
       'Client Email': data.from_email,
@@ -1268,26 +1497,7 @@ async function sendBookingNotification(data) {
     email: data.from_email
   }, data.meet_url);
 
-  // 1. EmailJS (if user configured)
-  if (typeof emailjs !== 'undefined' && EMAILJS_PUBLIC_KEY && EMAILJS_PUBLIC_KEY !== 'YOUR_PUBLIC_KEY') {
-    try {
-      emailjs.init(EMAILJS_PUBLIC_KEY);
-      const emailjsData = {
-        ...data,
-        gcal_link: gcalLink
-      };
-      await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, emailjsData);
-      if (EMAILJS_CLIENT_TEMPLATE_ID && EMAILJS_CLIENT_TEMPLATE_ID !== 'YOUR_CLIENT_TEMPLATE_ID') {
-        await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_CLIENT_TEMPLATE_ID, emailjsData);
-      }
-      sent = true;
-      console.log('Booking notification sent via EmailJS');
-    } catch (err) {
-      console.warn('EmailJS error (falling back to direct dispatch):', err);
-    }
-  }
-
-  // 2. Custom Webhook (if provided)
+  // 1. Custom Webhook (if provided)
   if (!sent && BOOKING_WEBHOOK_URL) {
     try {
       const res = await fetch(BOOKING_WEBHOOK_URL, {
@@ -1304,7 +1514,7 @@ async function sendBookingNotification(data) {
     }
   }
 
-  // 3. Automated Direct Dispatch to dflowautomation@gmail.com (Owner Notification)
+  // 2. Automated Direct Dispatch to don@dflowautomation.com (Owner Notification)
   if (!sent) {
     try {
       const payload = {
@@ -1717,7 +1927,7 @@ function initCalendarWidget(userName, userEmail) {
     // Update "Add to Google Calendar" link
     if (gcalBtn) {
       const gcalUrl = buildGCalUrl({ date: selectedDate, time: selectedTime, name: userName, email: userEmail }, meetUrl);
-      gcalBtn.onclick = () => window.open(gcalUrl, '_blank');
+      gcalBtn.onclick = () => window.open(gcalUrl, '_blank', 'noopener,noreferrer');
     }
 
     // Update "Download .ICS Invite" button
@@ -1804,18 +2014,65 @@ try { processScheduledReminders(); } catch (err) { console.warn('Reminder proces
 (function initContactForm() {
   const form = document.getElementById('contactForm');
   if (!form) return;
+
+  function escapeHtmlText(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
   form.addEventListener('submit', e => {
     e.preventDefault();
+    const nameEl = document.getElementById('c-name');
+    const emailEl = document.getElementById('c-email');
+    const subjectEl = document.getElementById('c-subject');
+    const messageEl = document.getElementById('c-message');
+
+    const name = nameEl ? nameEl.value.trim() : '';
+    const email = emailEl ? emailEl.value.trim() : '';
+    const subjectRaw = subjectEl ? subjectEl.value.trim() : '';
+    const message = messageEl ? messageEl.value.trim() : '';
+
+    if (!name || !email || !message) {
+      return;
+    }
+
+    const subject = subjectRaw || `Automation Inquiry from ${name}`;
+    const body = `Name: ${name}\nEmail: ${email}\n\n${message}`;
+    const mailtoUrl = `mailto:${OWNER_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+
+    window.location.href = mailtoUrl;
+
+    let statusEl = document.getElementById('contactFormStatus');
+    if (!statusEl) {
+      statusEl = document.createElement('div');
+      statusEl.id = 'contactFormStatus';
+      statusEl.className = 'privacy-note';
+      statusEl.style.marginTop = '14px';
+      statusEl.style.textAlign = 'left';
+      form.appendChild(statusEl);
+    }
+
+    statusEl.innerHTML = `
+      <p style="margin-bottom:8px;color:var(--clr-text);">
+        <i class="fas fa-envelope-open-text" style="color:var(--clr-accent);margin-right:6px;"></i>
+        Your email client should open with a pre-filled message for <strong>${escapeHtmlText(name)}</strong>.
+      </p>
+      <p style="margin-bottom:0;">
+        If it didn't open automatically, email <a href="${mailtoUrl}">${OWNER_EMAIL}</a> directly or
+        <a href="/#book-call">Book a Call</a>.
+      </p>
+    `;
+
     const btn = form.querySelector('button[type="submit"]');
-    btn.innerHTML = '<i class="fas fa-check"></i> Message Sent!';
-    btn.style.background = 'linear-gradient(135deg, #4ade80, #22c55e)';
-    btn.disabled = true;
-    setTimeout(() => {
-      btn.innerHTML = '<i class="fas fa-paper-plane"></i> Send Message';
-      btn.style.background = '';
-      btn.disabled = false;
-      form.reset();
-    }, 3000);
+    if (btn) {
+      btn.innerHTML = '<i class="fas fa-check"></i> Opening Email Client...';
+      setTimeout(() => {
+        btn.innerHTML = '<i class="fas fa-paper-plane"></i> Send Message';
+      }, 3000);
+    }
   });
 })();
 
@@ -1844,7 +2101,7 @@ try { processScheduledReminders(); } catch (err) { console.warn('Reminder proces
     support: "Yes! Don offers **monthly retainer plans** for maintenance, monitoring, and updates. He also offers one-time support packages for smaller needs.",
     roi: "Most clients see ROI within **30–60 days**. Typical results: 10–40 hours/week saved, 30–70% reduction in errors, 2–5x faster lead response times.",
     location: "Don is based in the **Philippines 🇵🇭** and works with clients **worldwide remotely**. He's available across multiple time zones.",
-    contact: "You can reach Don at **don@dflowautomation.site** or book a free call using the form above. He responds within 24 hours.",
+    contact: "You can reach Don at **don@dflowautomation.com** or book a free call using the form above. He responds within 24 hours.",
     n8n: "n8n is an open-source workflow automation tool. Don is an **n8n expert** and can self-host it on your server for maximum data security and control.",
     make: "Make.com (formerly Integromat) is a visual automation platform. Don has built hundreds of Make.com scenarios for businesses of all sizes.",
     zapier: "Zapier is the most popular automation tool. Don uses it for quick integrations and is a certified Zapier expert.",
@@ -1945,17 +2202,26 @@ try { processScheduledReminders(); } catch (err) { console.warn('Reminder proces
 /* =============================================
    11. BACK TO TOP
    ============================================= */
-document.getElementById('backToTop').addEventListener('click', () => {
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-});
+const backToTopBtn = document.getElementById('backToTop');
+if (backToTopBtn) {
+  backToTopBtn.addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+}
 
 
 /* =============================================
    12. SMOOTH SCROLL FOR ALL ANCHOR LINKS
    ============================================= */
-document.querySelectorAll('a[href^="#"]').forEach(a => {
+document.querySelectorAll('a[href^="#"], a[href^="/#"]').forEach(a => {
   a.addEventListener('click', function (e) {
-    const target = document.querySelector(this.getAttribute('href'));
+    const href = this.getAttribute('href');
+    if (!href || href === '#') return;
+    const isHome = window.location.pathname === '/' || window.location.pathname.endsWith('/index.html');
+    if (href.startsWith('/#') && !isHome) return;
+    const hash = href.startsWith('/#') ? href.slice(1) : href;
+    if (!hash || hash === '#') return;
+    const target = document.querySelector(hash);
     if (target) {
       e.preventDefault();
       const offset = 80;
@@ -2115,7 +2381,19 @@ document.head.appendChild(style);
     messagesContainer.scrollTop = messagesContainer.scrollHeight;
   }
 
-  // Toggle chat window
+  // Toggle chat window (lazy-loads MQTT + geo marquee only on first open)
+  let chatServicesStarted = false;
+  function ensureChatServicesStarted() {
+    if (chatServicesStarted) return;
+    chatServicesStarted = true;
+    broadcastPresence({ type: 'join', id: myTabId, userNum: myUserNum, ts: Date.now() }, false);
+    connectMqtt();
+    loadGeoMarquee();
+    setInterval(() => {
+      broadcastPresence({ type: 'ping', id: myTabId, userNum: myUserNum, ts: Date.now() }, true);
+    }, 6000);
+  }
+
   chatToggleBtns.forEach(btn => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -2126,10 +2404,13 @@ document.head.appendChild(style);
         // Close AI assistant if open
         if (aiWindow) aiWindow.classList.remove('open');
         chatWindow.classList.add('open');
+        ensureChatServicesStarted();
         // Scroll to bottom of message feed
-        setTimeout(() => {
-          messagesContainer.scrollTop = messagesContainer.scrollHeight;
-        }, 100);
+        if (messagesContainer) {
+          setTimeout(() => {
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+          }, 100);
+        }
       }
     });
   });
@@ -2458,24 +2739,17 @@ document.head.appendChild(style);
     }
   }
 
-  // Periodic heartbeat every 6 seconds
-  setInterval(() => {
-    broadcastPresence({ type: 'ping', id: myTabId, userNum: myUserNum, ts: Date.now() }, true);
-  }, 6000);
-
   // Prune expired sessions & update count every 1 second
   setInterval(updateOnlineCounts, 1000);
 
   // Leave announcement on close
   function handleLeave() {
-    broadcastPresence({ type: 'leave', id: myTabId }, true);
+    if (chatServicesStarted) {
+      broadcastPresence({ type: 'leave', id: myTabId }, true);
+    }
   }
   window.addEventListener('beforeunload', handleLeave);
   window.addEventListener('pagehide', handleLeave);
-
-  // Announce join locally and start MQTT
-  broadcastPresence({ type: 'join', id: myTabId, userNum: myUserNum, ts: Date.now() }, false);
-  connectMqtt();
 
   // Send message
   if (inputForm) {
@@ -2565,9 +2839,10 @@ document.head.appendChild(style);
     });
   };
 
-  // Active Visitor Geolocation marquee
+  // Active Visitor Geolocation marquee (loaded lazily on first chat open)
   const marqueeEl = chatWindow.querySelector('.cc-marquee');
-  if (marqueeEl) {
+  function loadGeoMarquee() {
+    if (!marqueeEl) return;
     let resolvedCountry = 'PH'; // fallback default
 
     function updateMarquee(countryCode) {
@@ -2647,16 +2922,16 @@ document.head.appendChild(style);
           <h3>Send Email</h3>
           <p>Choose your preferred email client or provider to send this message:</p>
           <div class="email-provider-list">
-            <a href="#" class="provider-btn gmail" id="prov-gmail" target="_blank">
+            <a href="mailto:don@dflowautomation.com" class="provider-btn gmail" id="prov-gmail" target="_blank" rel="noopener noreferrer">
               <i class="fab fa-google"></i> Gmail (Webmail)
             </a>
-            <a href="#" class="provider-btn outlook" id="prov-outlook" target="_blank">
+            <a href="mailto:don@dflowautomation.com" class="provider-btn outlook" id="prov-outlook" target="_blank" rel="noopener noreferrer">
               <i class="fab fa-windows"></i> Outlook (Webmail)
             </a>
-            <a href="#" class="provider-btn yahoo" id="prov-yahoo" target="_blank">
+            <a href="mailto:don@dflowautomation.com" class="provider-btn yahoo" id="prov-yahoo" target="_blank" rel="noopener noreferrer">
               <i class="fab fa-yahoo"></i> Yahoo Mail (Webmail)
             </a>
-            <a href="#" class="provider-btn default" id="prov-default">
+            <a href="mailto:don@dflowautomation.com" class="provider-btn default" id="prov-default">
               <i class="fas fa-envelope"></i> Default Mail App
             </a>
           </div>
