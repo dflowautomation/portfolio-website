@@ -2094,11 +2094,11 @@ try { processScheduledReminders(); } catch (err) { console.warn('Reminder proces
   // Knowledge base for the chatbot
   const KB = {
     services: "Don offers: **AI Agent Development**, **Workflow Automation** (n8n, Make.com, Zapier), **CRM Integration** (GoHighLevel, HubSpot), **AI Chatbot Development** (FB, WhatsApp, web), **API Integration**, and **Business Process Optimization**.",
-    pricing: "Pricing depends on project scope. Simple automations start at **$300**, while complex AI agent systems or CRM builds range from **$1,000–$10,000+**. Book a free call for a transparent quote with no obligation.",
+    pricing: "Pricing depends on project scope. Simple automations start at **$500**, complex AI agent systems or CRM builds range from **$1,000–$10,000+**, and optional monthly retainers are **$300–$500/month**. Book a free call for a transparent quote with no obligation.",
     tools: "Don works with: **n8n** (self-hosted), **Make.com**, **Zapier**, **OpenAI/Claude APIs**, **GoHighLevel**, **HubSpot**, **Airtable**, **Google Workspace**, **Slack**, **Facebook Messenger API**, **WhatsApp Business API**, and many more.",
     start: "Getting started is easy! Just **book a free 30-minute call** using the Book a Call section above. We'll map out your automation roadmap and give you an ROI estimate — completely free and no obligation.",
     timeline: "Simple automations: **3–7 days**. Complex AI agent systems or full CRM builds: **2–6 weeks**. Don always provides clear timelines before starting any project.",
-    support: "Yes! Don offers **monthly retainer plans** for maintenance, monitoring, and updates. He also offers one-time support packages for smaller needs.",
+    support: "Yes! Don offers **monthly retainer plans ($300–$500/month)** for maintenance, monitoring, and updates. He also offers one-time support packages for smaller needs.",
     roi: "Most clients see ROI within **30–60 days**. Typical results: 10–40 hours/week saved, 30–70% reduction in errors, 2–5x faster lead response times.",
     location: "Don is based in the **Philippines 🇵🇭** and works with clients **worldwide remotely**. He's available across multiple time zones.",
     contact: "You can reach Don at **don@dflowautomation.com** or book a free call using the form above. He responds within 24 hours.",
