@@ -436,7 +436,7 @@ body {
 
 .hero-title {
   font-family: var(--font-heading);
-  font-size: clamp(2.5rem, 7vw, 5.5rem);
+  font-size: clamp(2rem, 4vw, 2.8rem);
   font-weight: 800;
   line-height: 1.1;
   color: #fff;
@@ -2065,7 +2065,7 @@ body {
   .nav-cta { display: none; }
 
   .section { padding: 72px 0; }
-  .section-title { font-size: 1.8rem; }
+  .section-title, .hero-title { font-size: 1.8rem; }
 
   .projects-grid { grid-template-columns: 1fr; }
   .services-grid { grid-template-columns: 1fr; }
